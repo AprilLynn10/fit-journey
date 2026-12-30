@@ -38,8 +38,20 @@ export function makeHandler(env,fetcher=fetch){
    if(allowed==='forbidden')return json(403,{error:'AI meal analysis is not enabled for this account.'});
    if(allowed==='daily'||allowed==='monthly')return json(429,{error:'Your '+allowed+' AI analysis limit has been reached. Manual logging still works.'});
    if(allowed!=='ok')return json(503,{error:'Could not check the analysis limit.'});
-   const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),body:JSON.stringify({model:'gpt-5-mini',store:false,reasoning:{effort:'minimal'},max_output_tokens:1600,instructions,input:[{role:'user',content:[{type:'input_text',text:'Meal portion context: '+data.details},{type:'input_image',image_url:data.image,detail:'low'}]}],text:{format:{type:'json_schema',name:'meal_estimate',strict:true,schema}}})});
-   if(!response.ok)return json(502,{error:'AI analysis could not complete. Check API activation or try later; manual logging remains available.'});
+   const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),body:JSON.stringify({model:'gpt-6-luna',store:false,reasoning:{effort:'none'},max_output_tokens:1600,instructions,input:[{role:'user',content:[{type:'input_text',text:'Meal portion context: '+data.details},{type:'input_image',image_url:data.image,detail:'low'}]}],text:{format:{type:'json_schema',name:'meal_estimate',strict:true,schema}}})});
+   if(!response.ok){
+    let e;try{e=(await response.json()).error}catch{}
+    const code=typeof e?.code==='string'?e.code:'',type=typeof e?.type==='string'?e.type:'';
+    const quota=['insufficient_quota','credit_balance_exhausted','organization_spend_limit_exceeded','project_spend_limit_exceeded','api_key_spend_limit_exceeded','organization_usage_limit_exceeded'];
+    let message='OpenAI could not complete the analysis. Please try later.';
+    if(response.status===401)message='OpenAI rejected the API key. Check the key and its project permissions.';
+    else if(response.status===429&&(quota.includes(code)||quota.includes(type)))message='OpenAI API billing or usage limit reached. Check your API credit balance and project limits.';
+    else if(response.status===429)message='OpenAI request limit reached. Wait a little before trying again.';
+    else if(response.status===404||code==='model_not_found')message='OpenAI model is unavailable to this API project. Check model access and billing.';
+    else if(response.status===403)message='OpenAI denied this request. Check the API project permissions and model access.';
+    else if(response.status===400)message='OpenAI rejected the analysis request. Please contact support before retrying.';
+    return json(502,{error:message+' (OpenAI '+response.status+'). Manual logging remains available.'});
+   }
    const answer=await response.json();
    if(answer.status!=='completed')return json(422,{error:'AI could not finish this estimate. Try a clearer photo or enter the meal manually.'});
    const output=answer.output?.flatMap(x=>x.content||[]).find(x=>x.type==='output_text')?.text;
