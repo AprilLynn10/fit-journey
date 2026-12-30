@@ -36,7 +36,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const after=await page.evaluate(()=>({calls:window.calls,saved:window.saved}));assert.equal(after.saved.length,0);assert.equal(after.calls[3].body.image,after.calls[1].body.image);
  assert.match(after.calls[3].body.details,/Food identification supplied by user: Banana pudding, small bowl/);
  assert.match(after.calls[3].body.details,/One bowl/);assert.doesNotMatch(after.calls[3].body.details,/Approximate serving/);
- await page.locator('[name=energy_kcal]').fill('525');await page.locator('[name=keep_photo]').uncheck();await page.getByRole('button',{name:'Save meal',exact:true}).click();await page.waitForFunction(()=>window.saved.length===1);
- const row=await page.evaluate(()=>window.saved[0].row);assert.equal(row.energy_kcal,525);assert.equal(row.estimate_source,'chatgpt');
+ await page.locator('[name=energy_kcal]').fill('350');await page.locator('[name=keep_photo]').uncheck();await page.getByRole('button',{name:'Save meal',exact:true}).click();await page.waitForFunction(()=>window.saved.length===1);
+ const row=await page.evaluate(()=>window.saved[0].row);assert.equal(row.energy_kcal,350);assert.equal(row.estimate_source,'chatgpt');
  assert.deepEqual(errors,[]);console.log('PASS mobile camera upload, unavailable API, estimate review, correction, optional photo and explicit save');
  }finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
