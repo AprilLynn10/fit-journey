@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const html=fs.readFileSync('index.html','utf8').replace(/<script src="https:\/\/cdn.jsdelivr.net[^"]*"><\/script>/,'').replace('init();</script>','</script>');
  await p.route('https://fit-journey.test/**',r=>r.request().url().endsWith('/index.html')?r.fulfill({contentType:'text/html',body:html}):r.fulfill({status:404,body:''}));
  await p.goto('https://fit-journey.test/index.html');
- await p.evaluate(()=>{data={nutritionMeals:[],nutritionDays:[],dailyEnergy:[],logs:{'2027-02-01':{miles:2,minutes:20}},body:{},strength:[],activities:[],dailySteps:[],sessions:[],recovery:[],wellness:[],preferences:{}};showPhotos=async()=>{};ready=true;user={id:'test'};page='Today';render()});
+ await p.evaluate(()=>{data={nutritionMeals:[],nutritionDays:[],dailyEnergy:[],logs:{'2027-02-01':{miles:2,minutes:20}},body:{},strength:[],activities:[],dailySteps:[],sessions:[],recovery:[],wellness:[],preferences:{routines:[],favorites:[],custom_exercises:[],equipment:{}}};showPhotos=async()=>{};ready=true;user={id:'test'};page='Today';render()});
  assert.equal(await p.title(),'Fit Journey');assert.equal(await p.locator('.brand h1').innerText(),'Fit Journey');
  assert.equal(await p.locator('nav button').count(),5);assert.equal(await p.locator('nav button svg').count(),5);
  assert.equal(await p.locator('#date').inputValue(),await p.evaluate(()=>todayKey()));assert.equal(await p.locator('#main > section > details').count(),3);
