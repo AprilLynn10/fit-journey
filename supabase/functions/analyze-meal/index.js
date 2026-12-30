@@ -29,7 +29,7 @@ export function makeHandler(env,fetcher=fetch){
    const identity=await fetcher(url+'/auth/v1/user',{headers:{apikey:anon,Authorization:auth}});
    if(!identity.ok)return json(401,{error:'Sign in again to analyze a meal.'});
    const user=await identity.json();if(!user.id)return json(401,{error:'Sign in again.'});
-   const apiKey=env('OPENAI_API_KEY');if(!apiKey)return json(503,{error:'AI meal analysis is not activated yet. Manual meal logging still works.'});
+   const apiKey=env('OPENAI_API_KEY')?.trim()||env('OpenAI_AI_Key')?.trim();if(!apiKey)return json(503,{error:'AI meal analysis is not activated yet. Manual meal logging still works.'});
    let data;try{data=await limitedBody(req,2800000)}catch{return json(400,{error:'Choose a smaller JPEG meal photo.'})}
    if(!data||typeof data.image!=='string'||data.image.length>2700000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(data.image)||typeof data.details!=='string'||data.details.length>600)return json(400,{error:'Choose a valid JPEG photo and keep portion details under 600 characters.'});
    const reservation=await fetcher(url+'/rest/v1/rpc/reserve_nutrition_ai',{method:'POST',headers:{apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'},body:JSON.stringify({p_user_id:user.id})});
