@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});try{
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const html=fs.readFileSync('index.html','utf8').replace(/<script src="https:\/\/cdn.jsdelivr.net[^"]*"><\/script>/,'').replace('init();</script>','</script>');
- await page.addInitScript(()=>{window.saved=[];window.calls=[];window.fail=false;window.supabase={createClient:()=>({functions:{invoke:async(name,{body})=>{window.calls.push({name,body});if(window.fail)return {error:{context:{json:async()=>({error:'AI not activated'})}}};return {data:{estimate:{meal_name:'Rice bowl',energy_kcal:500,low_kcal:400,high_kcal:650,protein_g:30,carbs_g:65,fat_g:12,fiber_g:4,notes:'Approximate serving'}}}}},from:table=>{let row;const q={upsert:r=>{row=r;return q},update:r=>{row=r;return q},eq:()=>q,select:()=>q,single:async()=>{window.saved.push({table,row});return {data:{id:row.id||'id'},error:null}}};return q}})}});
+ await page.addInitScript(()=>{window.saved=[];window.calls=[];window.fail=false;window.supabase={createClient:()=>({functions:{invoke:async(name,{body})=>{window.calls.push({name,body});if(window.fail)return {error:{context:{json:async()=>({error:'AI not activated'})}}};return {data:{estimate:body.details.includes('Banana pudding')?{meal_name:'Banana pudding',energy_kcal:320,low_kcal:250,high_kcal:400,protein_g:5,carbs_g:45,fat_g:12,fiber_g:2,notes:'Pudding estimate'}:{meal_name:'Rice bowl',energy_kcal:500,low_kcal:400,high_kcal:650,protein_g:30,carbs_g:65,fat_g:12,fiber_g:4,notes:'Approximate serving'}}}}},from:table=>{let row;const q={upsert:r=>{row=r;return q},update:r=>{row=r;return q},eq:()=>q,select:()=>q,single:async()=>{window.saved.push({table,row});return {data:{id:row.id||'id'},error:null}}};return q}})}});
  await page.route('https://fit-journey.test/**',r=>r.request().url().endsWith('/index.html')?r.fulfill({contentType:'text/html',body:html}):r.fulfill({status:404,body:''}));
  await page.goto('https://fit-journey.test/index.html');
  await page.evaluate(()=>{data={nutritionMeals:[],nutritionDays:[],dailyEnergy:[],logs:{},body:{},strength:[],activities:[],dailySteps:[],sessions:[],recovery:[],wellness:[]};ready=true;user={id:'11111111-1111-4111-8111-111111111111'};loadNutrition=async()=>{};page='Nutrition';render()});
@@ -17,7 +17,26 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.evaluate(()=>window.fail=false);await button.click();await page.waitForFunction(()=>document.getElementById('nutrition-ai-status').textContent.startsWith('Estimate ready'));
  assert.equal(await page.locator('[name=energy_kcal]').inputValue(),'500');assert.equal(await page.locator('[name=protein_g]').inputValue(),'30');
  const state=await page.evaluate(()=>({calls:window.calls,saved:window.saved}));assert.equal(state.saved.length,0);assert.equal(state.calls[1].name,'analyze-meal');assert.match(state.calls[1].body.image,/^data:image\/jpeg;base64,/);assert.equal(state.calls[1].body.details,'One bowl');
- await page.locator('[name=energy_kcal]').fill('525');await page.locator('[name=keep_photo]').uncheck();await page.getByRole('button',{name:'Save meal',exact:true}).click();await page.waitForFunction(()=>window.saved.length===1);
- const row=await page.evaluate(()=>window.saved[0].row);assert.equal(row.energy_kcal,525);assert.equal(row.estimate_source,'chatgpt');
+ assert.equal(await page.locator('#nutrition-correction').isVisible(),true);
+ await page.getByRole('button',{name:'Reanalyze corrected food'}).click();
+ assert.match(await page.locator('#nutrition-ai-status').innerText(),/correct food name/);
+ await page.locator('[name=food_correction]').fill('Banana pudding, small bowl');
+ await page.evaluate(()=>window.fail=true);
+ await page.getByRole('button',{name:'Reanalyze corrected food'}).click();
+ await page.waitForFunction(()=>document.getElementById('nutrition-ai-status').textContent==='AI not activated');
+ assert.equal(await page.locator('[name=energy_kcal]').inputValue(),'500');
+ assert.equal(await page.locator('[name=food_correction]').inputValue(),'Banana pudding, small bowl');
+ await page.evaluate(()=>window.fail=false);
+ await page.getByRole('button',{name:'Reanalyze corrected food'}).click();
+ await page.waitForFunction(()=>document.getElementById('nutrition-ai-status').textContent.startsWith('Corrected estimate ready'));
+ assert.equal(await page.locator('[name=meal_name]').inputValue(),'Banana pudding');
+ assert.equal(await page.locator('[name=energy_kcal]').inputValue(),'320');
+ assert.equal(await page.locator('[name=protein_g]').inputValue(),'5');
+ assert.match(await page.locator('[name=notes]').inputValue(),/Food identification: Banana pudding/);
+ const after=await page.evaluate(()=>({calls:window.calls,saved:window.saved}));assert.equal(after.saved.length,0);assert.equal(after.calls[3].body.image,after.calls[1].body.image);
+ assert.match(after.calls[3].body.details,/Food identification supplied by user: Banana pudding, small bowl/);
+ assert.match(after.calls[3].body.details,/One bowl/);assert.doesNotMatch(after.calls[3].body.details,/Approximate serving/);
+ await page.locator('[name=energy_kcal]').fill('350');await page.locator('[name=keep_photo]').uncheck();await page.getByRole('button',{name:'Save meal',exact:true}).click();await page.waitForFunction(()=>window.saved.length===1);
+ const row=await page.evaluate(()=>window.saved[0].row);assert.equal(row.energy_kcal,350);assert.equal(row.estimate_source,'chatgpt');
  assert.deepEqual(errors,[]);console.log('PASS mobile camera upload, unavailable API, estimate review, correction, optional photo and explicit save');
  }finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
