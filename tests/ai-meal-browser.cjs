@@ -6,6 +6,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.route('https://fit-journey.test/**',r=>r.request().url().endsWith('/index.html')?r.fulfill({contentType:'text/html',body:html}):r.fulfill({status:404,body:''}));
  await page.goto('https://fit-journey.test/index.html');
  await page.evaluate(()=>{data={nutritionMeals:[],nutritionDays:[],dailyEnergy:[],logs:{},body:{},strength:[],activities:[],dailySteps:[],sessions:[],recovery:[],wellness:[]};ready=true;user={id:'11111111-1111-4111-8111-111111111111'};loadNutrition=async()=>{};page='Nutrition';render()});
+ await page.locator('summary').filter({hasText:'Log a meal'}).click();
  const button=page.getByRole('button',{name:'Analyze meal with AI'});
  await button.click();assert.match(await page.locator('#nutrition-ai-status').innerText(),/select a meal photo/i);
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=100;c.height=100;let x=c.getContext('2d');x.fillStyle='orange';x.fillRect(0,0,100,100);return c.toDataURL('image/png').split(',')[1]});
