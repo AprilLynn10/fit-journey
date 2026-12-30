@@ -8,7 +8,7 @@ const fetcher=async (url,options)=>{
  calls.push(url);
  if(url.endsWith('/auth/v1/user'))return Response.json({id:'owner'},{status:identity});
  if(url.endsWith('/reserve_nutrition_ai')){assert.equal(options.headers.apikey,'server');return Response.json(reservation)}
- assert.equal(options.headers.Authorization,'Bearer '+expectedKey);const body=JSON.parse(options.body);assert.equal(body.model,'gpt-6-luna');assert.equal(body.reasoning.effort,'none');assert.equal(body.store,false);assert.equal(body.max_output_tokens,1600);assert.equal(body.input[0].content[1].detail,'low');
+ assert.equal(options.headers.Authorization,'Bearer '+expectedKey);const body=JSON.parse(options.body);assert.equal(body.model,'gpt-6-luna');assert.equal(body.reasoning.effort,'none');assert.match(body.instructions,/specific food identification/);assert.equal(body.store,false);assert.equal(body.max_output_tokens,1600);assert.equal(body.input[0].content[1].detail,'low');
  if(providerError)return Response.json({error:providerError},{status:aiStatus});
  return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(answer)}]}]},{status:aiStatus});
 };
