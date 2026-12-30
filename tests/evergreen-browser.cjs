@@ -2,6 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox']});try{
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
  const html=fs.readFileSync('index.html','utf8').replace(/<script src="https:\/\/cdn.jsdelivr.net[^"]*"><\/script>/,'').replace('init();</script>','</script>');
+ await p.addInitScript(()=>{window.authCalls=[];window.supabase={createClient:()=>({auth:{updateUser:async a=>{window.authCalls.push({type:'update',a});return {data:{user:{id:'test'}},error:null}},resetPasswordForEmail:async(email,options)=>{window.authCalls.push({type:'reset',email,options});return {data:{},error:null}},reauthenticate:async()=>({data:{},error:null}),onAuthStateChange:cb=>{window.recoveryCallback=cb;return {data:{subscription:{unsubscribe(){}}}}},getSession:async()=>({data:{session:{user:{id:'test'}}},error:null})}})}});
  await p.route('https://fit-journey.test/**',r=>r.request().url().endsWith('/index.html')?r.fulfill({contentType:'text/html',body:html}):r.fulfill({status:404,body:''}));
  await p.goto('https://fit-journey.test/index.html');
  await p.evaluate(()=>{data={nutritionMeals:[],nutritionDays:[],dailyEnergy:[],logs:{'2027-02-01':{miles:2,minutes:20}},body:{},strength:[{date:'2027-01-01',exercise:'Bicep curls',sets:1,reps:12,weight:10,createdAt:'2026-12-29T19:46:00Z'},{date:'2027-01-01',exercise:'Tricep extensions',sets:1,reps:10,weight:15,createdAt:'2026-12-29T19:49:00Z'}],activities:[],dailySteps:[],sessions:[],recovery:[],wellness:[],preferences:{routines:[],favorites:[],custom_exercises:[],equipment:{}}};showPhotos=async()=>{};ready=true;user={id:'test'};page='Today';render()});
@@ -52,5 +53,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.locator('summary').filter({hasText:'Monthly workout calendar'}).click();await p.locator('#view-year').fill('2027');await p.locator('#view-year').press('Tab');await p.locator('#month').selectOption('1');assert.match(await p.locator('#main').textContent(),/Easy streak run/);
  await p.locator('#view-year').fill('2028');await p.locator('#view-year').press('Tab');assert.match(await p.locator('#main').textContent(),/No scheduled training plan/);assert.doesNotMatch(await p.locator('#main').textContent(),/Easy streak run/);
  await p.getByRole('button',{name:'More',exact:true}).click();await p.locator('#more-menu').getByRole('button',{name:'Trends',exact:true}).click();await p.locator('summary').filter({hasText:'Monthly mileage'}).click();assert.equal(await p.locator('#view-year').inputValue(),'2028');assert.match(await p.locator('#main').textContent(),/2028-01/);
+ await p.evaluate(()=>openPasswordDialog());
+ await p.locator('[name=password]').fill('test-password-123');
+ await p.locator('[name=confirm]').fill('test-password-456');
+ await p.getByRole('button',{name:'Save new password'}).click();
+ assert.match(await p.locator('#password-status').innerText(),/do not match/);
+ assert.equal(await p.evaluate(()=>window.authCalls.length),0);
+ await p.locator('[name=confirm]').fill('test-password-123');
+ await p.getByRole('button',{name:'Save new password'}).click();
+ await p.waitForFunction(()=>document.getElementById('password-dialog')===null);
+ assert.equal(await p.evaluate(()=>window.authCalls[0].type),'update');
+ await p.evaluate(()=>login());await p.locator('input[name=email]').fill('test@example.test');await p.getByRole('button',{name:'Forgot password?'}).click();
+ await p.waitForFunction(()=>window.authCalls.length===2);
+ assert.equal(await p.evaluate(()=>window.authCalls[1].type),'reset');assert.match(await p.locator('#notice').innerText(),/check your email/i);
  assert.deepEqual(errors,[]);console.log('PASS mobile branding, icon nav, More menu, all nine tabs, collapsibles, responsive width, 2027 plan preservation, 2028 calendar and trends');
  }finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
