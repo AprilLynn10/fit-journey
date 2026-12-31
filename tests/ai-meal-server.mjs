@@ -8,7 +8,7 @@ const fetcher=async (url,options)=>{
  calls.push(url);
  if(url.endsWith('/auth/v1/user'))return Response.json({id:'owner'},{status:identity});
  if(url.endsWith('/reserve_nutrition_ai')){assert.equal(options.headers.apikey,'server');return Response.json(reservation)}
- assert.equal(options.headers.Authorization,'Bearer '+expectedKey);const body=JSON.parse(options.body);assert.equal(body.model,'gpt-6-luna');assert.equal(body.reasoning.effort,'none');assert.match(body.instructions,/specific food identification/);assert.equal(body.store,false);assert.equal(body.max_output_tokens,1600);assert.equal(body.input[0].content[1].detail,'low');
+ assert.equal(options.headers.Authorization,'Bearer '+expectedKey);const body=JSON.parse(options.body);assert.equal(body.model,'gpt-6-luna');assert.equal(body.reasoning.effort,'none');assert.match(body.instructions,/specific food identification/);assert.equal(body.store,false);assert.equal(body.max_output_tokens,1600);if(body.input[0].content.length===2)assert.equal(body.input[0].content[1].detail,'low');else assert.match(body.input[0].content[0].text,/Chicken sandwich/);
  if(providerError)return Response.json({error:providerError},{status:aiStatus});
  return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(answer)}]}]},{status:aiStatus});
 };
@@ -21,7 +21,7 @@ delete env.OPENAI_API_KEY;assert.equal((await handler(request())).status,503);en
 env.OPENAI_API_KEY='test';expectedKey='test';assert.equal((await handler(request())).status,200);delete env.OpenAI_AI_Key;
 assert.equal((await handler(request({image:'not an image',details:''}))).status,400);
 for(const [limit,code] of [['forbidden',403],['daily',429],['monthly',429]]){reservation=limit;const before=calls.filter(x=>x.includes('openai')).length;assert.equal((await handler(request())).status,code);assert.equal(calls.filter(x=>x.includes('openai')).length,before)}
-reservation='ok';let result=await handler(request());assert.equal(result.status,200);assert.deepEqual((await result.json()).estimate,estimate);
+reservation='ok';const textOnly=await handler(request({details:'Chicken sandwich and salad'}));assert.equal(textOnly.status,200);assert.deepEqual((await textOnly.json()).estimate,estimate);const beforeBlank=calls.filter(x=>x.includes('openai')).length;assert.equal((await handler(request({details:'   '}))).status,400);assert.equal(calls.filter(x=>x.includes('openai')).length,beforeBlank);let result=await handler(request());assert.equal(result.status,200);assert.deepEqual((await result.json()).estimate,estimate);
 answer={...estimate,low_kcal:800};assert.equal((await handler(request())).status,422);
 answer={...estimate,energy_kcal:null};assert.equal((await handler(request())).status,422);
 answer=estimate;aiStatus=429;assert.equal((await handler(request())).status,502);
